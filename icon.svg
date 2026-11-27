@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Session relay">
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#163B56"/>
+  <g fill="none" stroke="#EAF5FA" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M29 52a37 37 0 0 1 65-13l9 11M103 30v20H83"/>
+    <path d="M99 76a37 37 0 0 1-65 13L25 78M25 98V78h20"/>
+  </g>
+  <circle cx="64" cy="64" r="9" fill="#5AD4C6"/>
+</svg>

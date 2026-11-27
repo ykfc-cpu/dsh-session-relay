@@ -1,0 +1,11 @@
+- insert:
+    - id: dsh-session-relay
+      name: dsh-session-relay
+      enabled: true
+      prepareAt: 85
+      rolloverAt: 90
+      hardLimit: 100
+      providers:
+        - magpie-responses
+      models:
+        - xingchi/gpt-6.1-sol

@@ -1,0 +1,41 @@
+{
+  "name": "dsh-session-relay",
+  "version": "0.1.0",
+  "description": "Persist task handoffs and continue in a fresh DSH conversation before a provider reply limit.",
+  "type": "module",
+  "main": "lib/index.js",
+  "engines": { "node": ">=22.19.0" },
+  "license": "UNLICENSED",
+  "repository": { "type": "git", "url": "git+https://github.com/ykfc-cpu/dsh-session-relay.git" },
+  "homepage": "https://github.com/ykfc-cpu/dsh-session-relay#readme",
+  "bugs": { "url": "https://github.com/ykfc-cpu/dsh-session-relay/issues" },
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": ["lib", "cordis.patch.yml", "locale", "icon.svg", "README.md", "CHANGELOG.md", "VERIFICATION.md"],
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "dependencies": {
+    "@deepseek-ai/dsh-llm": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-typert-protocol": "0.2.2-rc.1",
+    "zod": "^4.6.7"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-connection"
+      ]
+    }
+  }
+}
