@@ -1,6 +1,6 @@
 - insert:
-    - id: dsh-session-relay-local
-      name: '@local/dsh-session-relay'
+    - id: dsh-session-relay
+      name: dsh-session-relay
       config:
         enabled: true
         prepareAt: 85

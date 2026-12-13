@@ -1,7 +1,6 @@
 {
-  "name": "@local/dsh-session-relay",
+  "name": "dsh-session-relay",
   "version": "0.1.1",
-  "private": true,
   "description": "Persist task handoffs and continue in a fresh DSH conversation before a provider reply limit.",
   "type": "module",
   "main": "lib/index.js",

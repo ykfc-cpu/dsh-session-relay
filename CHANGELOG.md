@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 — 2026-12-13
+
+- 接入 `magpie-responses` 下的 GPT-6.3 Astra 主会话，保留 GPT-6.1 Sol 支持和原有 85 / 90 / 100 次阈值。
+- 使用桌面宿主提供的通信库和模型库，修复接力状态接口返回 404 的问题。
+- 增加模型匹配、交接和消息去重测试，记录插件加载、首次保存及交接完成日志。
+- 正式包沿用 `dsh-session-relay`。若自定义了模型名单，请手动追加 `xingchi/gpt-6.3-astra`。切换前先停用本机链接版。
+
 ## 0.1.0 — 2026-11-27
 
 Initial GitHub distribution of the repaired DSH session relay plugin.
