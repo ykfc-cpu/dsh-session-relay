@@ -103,7 +103,7 @@ function fixture(t, options = {}) {
     fetch() { assert.fail('desktop RPC must never fall back to page fetch'); },
     __DSH_TRANSPORT__: {rpc: ctx.connection.rpc},
     window: {__ModuleLoader__: {load(definition) {
-      assert.equal(definition.id, 'dsh-session-relay');
+      assert.equal(definition.id, '@local/dsh-session-relay');
       loaded = definition.factory(name => {assert.equal(name, 'react'); return react;});
     }}},
   };

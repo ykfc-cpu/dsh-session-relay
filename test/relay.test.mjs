@@ -125,6 +125,58 @@ test('counter includes successes and failed attempts without counting tools or h
   assert.throws(() => relayOptions({rolloverAt: 100}));
 });
 
+const astra = Object.freeze({provider: 'magpie-responses', model: 'xingchi/gpt-6.3-astra', reasoningEffort: 'high'});
+
+test('默认配置识别 6.3 和 6.1，排除子代理、其他供应商及近似名称', async t => {
+  const {relay, source} = await fixture(t);
+  assert.equal(relay.eligible(source), true);
+  source.model.current = () => astra;
+  assert.equal(relay.eligible(source), true);
+  source.session.header.origin = 'subagent';
+  assert.equal(relay.eligible(source), false);
+  delete source.session.header.origin;
+  source.model.current = () => ({...astra, provider: 'other'});
+  assert.equal(relay.eligible(source), false);
+  source.model.current = () => ({...astra, model: astra.model + '-preview'});
+  assert.equal(relay.eligible(source), false);
+});
+
+test('6.3 主会话从监测到准备再到交接，后继保留选定模型、推理强度和消息', async t => {
+  const f = await fixture(t, {attempts: 84, grouped: true});
+  f.source.model.current = () => astra;
+  const status = () => f.relay.status().records.find(item => item.sessionId === f.source.id);
+  assert.equal(status()?.phase, 'watching');
+  assert.equal(status().attempts, 84);
+  f.relay.observe(f.source);
+  assert.equal(f.relay.records.size, 0);
+  f.source.session.attempts = 85;
+  f.relay.observe(f.source);
+  await Promise.all([...f.relay.operations]);
+  assert.equal(status().phase, 'prepared');
+  assert.deepEqual(JSON.parse(await readFile(f.relay.path(f.source.id), 'utf8')).model, astra);
+  f.source.session.attempts = 89;
+  assert.equal((await f.relay.preStep({agent: f.source}, async () => ({kind: 'enter'}))).kind, 'enter');
+  f.source.session.attempts = 90;
+  const pending = input('保持现有目录');
+  assert.equal((await fence(f, [pending])).kind, 'reject');
+  assert.equal(status().phase, 'waiting');
+  await f.relay.migrate(f.source);
+  await f.relay.migrate(f.source);
+  assert.equal(status().phase, 'sent');
+  assert.equal(f.created.length, 1);
+  assert.equal(f.created[0].workspaceId, 'workspace-source');
+  assert.deepEqual(f.successor().selection, astra);
+  assert.equal(f.successor().wakeups, 1);
+  assert.equal(f.successor().inbox.nextStep.filter(item => item.id === pending.id).length, 1);
+});
+
+test('明确限定为旧模型时不擅自接入 6.3', async t => {
+  const f = await fixture(t, {config: {models: ['xingchi/gpt-6.1-sol']}});
+  f.source.model.current = () => astra;
+  assert.equal(f.relay.eligible(f.source), false);
+  assert.equal(f.relay.status().records.length, 0);
+});
+
 test('provider turn limit recognition accepts the exact machine code and wrapped normalized message only', () => {
   for (const failure of [{code: 'session_turn_limit_exceeded'}, providerTurnLimit,
     {code: 'INVALID_REQUEST', message: 'session_turn_limit_exceeded'},

@@ -2,7 +2,11 @@
 
 在长任务接近模型的单会话轮数上限时保存交接记录，创建真正的新 DSH Session，继续尚未完成且已获授权的工作。使用 DSH 公共插件接口，不修改 DSH 安装包。
 
-## 在另一台电脑安装
+## 本机修复版 0.1.1
+
+本机通过插件管理器链接此目录，需保留目录及运行依赖。请勿同时启用原版和修复版。回退时先停用本机修复版，再启用原版。两版共用交接记录和开关。下方原版下载链接不含本机修复。
+
+## 原版 0.1.0 安装资料
 
 推荐使用固定版本发布包：
 
@@ -30,15 +34,16 @@ https://github.com/ykfc-cpu/dsh-session-relay.git#v0.1.0
 
 ## 适用环境与配置
 
-- 使用具备 `agents`、`sessions`、`sessionProjections`、`sessionController`、`workingDirectory`、`workspaceRegistry`、`typertGateway` 及客户端 RPC/插槽接口的 DSH。依赖基线为 `@deepseek-ai/dsh-llm` / `dsh-typert-protocol` `0.2.2-rc.1`；仅在 Windows 桌面 DSH 实测过，其他版本和系统需分别核验。
+- 本机链接版由桌面宿主提供模型库和通信库，在 DSH `0.3.0-rc.1` 上验证。旧版开发依赖仅用于独立单元测试。桌面集成测试使用 `ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --expose-internals test/gateway.integration.cjs`。
 - Node.js 需要 22.19.0 或更高版本。插件没有安装脚本或编译步骤。
-- 默认仅处理主会话中的 `magpie-responses / xingchi/gpt-6.1-sol`。其他 provider/model 不会自动启用。
+- 本机保留原有 6.1 名单，新增 `magpie-responses` 下使用 `xingchi/gpt-6.3-astra` 的主会话。后继会话继承原会话的模型和推理强度。
+- 桌面配置中的 `config` 会整体覆盖随包配置。使用自定义 `models` 名单时，请在原名单中追加 `xingchi/gpt-6.3-astra` 并保留原有选项。6.3 沿用宿主原生请求标识。
 - 默认在第 85 次模型尝试后准备交接，第 90 次之后拦截下一次请求，硬上限配置为 100。成功、失败和取消的尝试均计数；人类消息与工具调用不计数。
 - 配置来自随包的 [cordis.patch.yml](./cordis.patch.yml)，必须满足 `prepareAt < rolloverAt < hardLimit`。通过目标 DSH 支持的插件配置方式修改；修改本机克隆的文件不会改变另一台电脑已安装的发布包。
 
 ### 请求身份头的范围
 
-普通请求的请求头钩子仅匹配上述默认 provider/model，并精确匹配以下默认网关地址：
+普通请求的请求头钩子仅匹配 `magpie-responses / xingchi/gpt-6.1-sol`，并精确匹配以下默认网关地址：
 
 ```text
 http://127.0.0.1:8787/bili/http://127.0.0.1:3425/v1

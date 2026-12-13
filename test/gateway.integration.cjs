@@ -1,25 +1,26 @@
-// Run with ELECTRON_RUN_AS_NODE=1 and the installed DeepSeek Harness executable.
+// 使用桌面运行时的 --expose-internals 参数，按本地链接包规则解析依赖。
 // This exercises real installed services in memory, not desktop authentication.
 const assert = require('node:assert/strict');
-const {createRequire, registerHooks} = require('node:module');
-const {pathToFileURL} = require('node:url');
+const {createRequire} = require('node:module');
 const {resolve} = require('node:path');
 const runtimePackage = process.env.DSH_RUNTIME_PACKAGE || resolve(process.execPath, '..', 'resources/app.asar/dsh/package.json');
 const runtime = createRequire(runtimePackage);
-const protocolName = '@deepseek-ai/dsh-typert-protocol';
-const protocolURL = pathToFileURL(runtime.resolve(protocolName)).href;
-runtime(protocolName);
-const hook = registerHooks({resolve(specifier, context, next) {
-  return next(specifier === protocolName ? protocolURL : specifier, context);
-}});
+const {createRuntimeResolution, PluginPackages} = runtime('@deepseek-ai/dsh-app-boot');
 const {Context} = runtime('@deepseek-ai/cordis');
 const {Peer, HostConnectionService} = runtime('@deepseek-ai/dsh-client-connection');
-const {SessionRelayRemote} = require('../lib/remote.js');
 
 (async () => {
   const ctx = new Context();
   const peers = [];
   try {
+    const root = resolve(__dirname, '..');
+    const resolution = await createRuntimeResolution({installAnchor: runtimePackage});
+    new PluginPackages(ctx, {resolution: {...resolution, linkedRoots: [{name: require('../package.json').name, realPath: root}]}});
+    const plugin = createRequire(resolve(root, 'lib/remote.js'));
+    for (const dependency of ['@deepseek-ai/dsh-typert-protocol', '@deepseek-ai/dsh-llm/message']) {
+      assert.equal(plugin.resolve(dependency), runtime.resolve(dependency));
+    }
+    const {SessionRelayRemote} = require('../lib/remote.js');
     new HostConnectionService(ctx, [], {});
     for (const name of ['typert-registry', 'api-remote-access', 'api-gateway']) {
       const Service = runtime('@deepseek-ai/dsh-' + name).default;
@@ -66,6 +67,5 @@ const {SessionRelayRemote} = require('../lib/remote.js');
   } finally {
     await Promise.all(peers.map(peer => peer.dispose()));
     await ctx.fiber.dispose();
-    hook.deregister();
   }
 })().catch(error => {console.error(error); process.exitCode = 1;});
