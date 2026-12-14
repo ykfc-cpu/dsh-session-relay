@@ -13,14 +13,15 @@ const {Peer, HostConnectionService} = runtime('@deepseek-ai/dsh-client-connectio
   const ctx = new Context();
   const peers = [];
   try {
-    const root = resolve(__dirname, '..');
+    const root = resolve(process.env.DSH_PLUGIN_PACKAGE_ROOT || resolve(__dirname, '..'));
     const resolution = await createRuntimeResolution({installAnchor: runtimePackage});
-    new PluginPackages(ctx, {resolution: {...resolution, linkedRoots: [{name: require('../package.json').name, realPath: root}]}});
+    new PluginPackages(ctx, {resolution: {...resolution, linkedRoots: [{name: require(resolve(root, 'package.json')).name, realPath: root}]}});
     const plugin = createRequire(resolve(root, 'lib/remote.js'));
     for (const dependency of ['@deepseek-ai/dsh-typert-protocol', '@deepseek-ai/dsh-llm/message']) {
       assert.equal(plugin.resolve(dependency), runtime.resolve(dependency));
     }
-    const {SessionRelayRemote} = require('../lib/remote.js');
+    plugin('./index.js');
+    const {SessionRelayRemote} = plugin('./remote.js');
     new HostConnectionService(ctx, [], {});
     for (const name of ['typert-registry', 'api-remote-access', 'api-gateway']) {
       const Service = runtime('@deepseek-ai/dsh-' + name).default;

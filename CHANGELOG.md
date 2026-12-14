@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3 — 2026-12-14
+
+- Align development dependencies with DSH `0.3.0-rc.2`.
+- Mark DSH-hosted runtime packages as optional peers so plugin installs reuse the host copies instead of fetching a private duplicate.
+- Verify installed-package peer resolution through the DSH runtime loader.
+
 ## 0.1.2 — 2026-12-14
 
 - 在输入框下方点「接力模型」，输入完整模型 ID 或从已打开的会话中选取模型。支持移除和立即撤销。

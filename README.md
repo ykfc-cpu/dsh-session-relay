@@ -8,21 +8,21 @@
 
 也可以直接对 DSH 说「列出自动接力模型」或「把 `xingchi/gpt-6.3-astra` 加入自动接力名单」。插件提供 `session_relay_models` 工具，支持 `list`、`add` 和 `remove`。
 
-## 安装或升级至 0.1.2
+## 安装或升级至 0.1.3
 
 正式包沿用 0.1.0 的包名 `dsh-session-relay`。如果正在使用本机链接版 `@local/dsh-session-relay`，切换前请先停用链接版。两版共用交接记录和开关，请勿同时启用。旧版安装包仍可在 [0.1.0 发布页](https://github.com/ykfc-cpu/dsh-session-relay/releases/tag/v0.1.0) 获取。
 
-可从 [0.1.2 发布页](https://github.com/ykfc-cpu/dsh-session-relay/releases/tag/v0.1.2) 获取安装包和 `SHA256SUMS` 校验清单。安装包地址如下。
+可从 [0.1.3 发布页](https://github.com/ykfc-cpu/dsh-session-relay/releases/tag/v0.1.3) 获取安装包和 `SHA256SUMS` 校验清单。安装包地址如下。
 
 ```text
-https://github.com/ykfc-cpu/dsh-session-relay/releases/download/v0.1.2/dsh-session-relay-0.1.2.tgz
+https://github.com/ykfc-cpu/dsh-session-relay/releases/download/v0.1.3/dsh-session-relay-0.1.3.tgz
 ```
 
 在目标电脑的 DSH 对话中发送：
 
 ```text
 请检查自动会话接力的已安装版本，使用 plugin_manager 安装或升级并启用以下正式版，避免与本机链接版同时启用。
-https://github.com/ykfc-cpu/dsh-session-relay/releases/download/v0.1.2/dsh-session-relay-0.1.2.tgz
+https://github.com/ykfc-cpu/dsh-session-relay/releases/download/v0.1.3/dsh-session-relay-0.1.3.tgz
 安装后检查 application、warnings 以及插件是否 active；不要把仅下载成功当成启用成功。
 ```
 
@@ -31,14 +31,14 @@ https://github.com/ykfc-cpu/dsh-session-relay/releases/download/v0.1.2/dsh-sessi
 源码固定版本地址：
 
 ```text
-https://github.com/ykfc-cpu/dsh-session-relay.git#v0.1.2
+https://github.com/ykfc-cpu/dsh-session-relay.git#v0.1.3
 ```
 
 固定发布包优先于默认分支，便于复现和核对校验和。安装会影响目标电脑当前 DSH profile 中的会话。若已安装同名包，请先在插件管理中核实版本；升级使用管理器，保留需要的交接记录和设置。不要重复安装或直接改 profile 文件。
 
 ## 适用环境与配置
 
-- 模型库和通信库由桌面宿主提供，兼容性基线为 DSH `0.3.0-rc.1`。旧版开发依赖仅用于独立单元测试。桌面集成测试使用 `ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --expose-internals test/gateway.integration.cjs`。
+- 模型库和通信库仍须由 DSH 宿主提供。optional peer 仅用于避免包管理器自动安装它们。开发测试使用 `0.3.0-rc.2`。链接运行请在独立目录执行 `pnpm install --prod --frozen-lockfile --ignore-scripts`，完整开发安装只用于测试。桌面集成测试使用 `ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --expose-internals test/gateway.integration.cjs`，可设置 `DSH_PLUGIN_PACKAGE_ROOT` 指向试装后的插件根目录。
 - Node.js 需要 22.19.0 或更高版本。插件没有安装脚本或编译步骤。
 - 保留原有 6.1 名单，新增 `magpie-responses` 下使用 `xingchi/gpt-6.3-astra` 的主会话。后继会话继承原会话的模型和推理强度。
 - 桌面配置中的 `config` 会整体覆盖随包配置。首次编辑前使用配置中的 `models`，通过界面或工具增删后优先使用保存的名单。`xingchi/gpt-6.3-astra` 仅匹配 `magpie-responses`，沿用宿主原生请求标识。
