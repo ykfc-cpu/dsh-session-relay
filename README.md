@@ -2,21 +2,27 @@
 
 在长任务接近模型的单会话轮数上限时保存交接记录，创建真正的新 DSH Session，继续尚未完成且已获授权的工作。使用 DSH 公共插件接口，不修改 DSH 安装包。
 
-## 安装或升级至 0.1.1
+## 管理接力模型
+
+在输入框下方点击「接力模型」，填写完整模型 ID 后按回车或点击「添加」，也可以直接选择已打开会话中的候选模型。点击「移除」即可从接力名单删除，误删时可立即撤销。变更自动保存，对共用该插件的会话生效。清空名单后不发起新接力，已经完成的交接仍可访问。原服务商限制继续生效，DSH 全局模型不变。
+
+也可以直接对 DSH 说「列出自动接力模型」或「把 `xingchi/gpt-6.3-astra` 加入自动接力名单」。插件提供 `session_relay_models` 工具，支持 `list`、`add` 和 `remove`。
+
+## 安装或升级至 0.1.2
 
 正式包沿用 0.1.0 的包名 `dsh-session-relay`。如果正在使用本机链接版 `@local/dsh-session-relay`，切换前请先停用链接版。两版共用交接记录和开关，请勿同时启用。旧版安装包仍可在 [0.1.0 发布页](https://github.com/ykfc-cpu/dsh-session-relay/releases/tag/v0.1.0) 获取。
 
-可从 [0.1.1 发布页](https://github.com/ykfc-cpu/dsh-session-relay/releases/tag/v0.1.1) 获取安装包和 `SHA256SUMS` 校验清单。安装包地址如下。
+可从 [0.1.2 发布页](https://github.com/ykfc-cpu/dsh-session-relay/releases/tag/v0.1.2) 获取安装包和 `SHA256SUMS` 校验清单。安装包地址如下。
 
 ```text
-https://github.com/ykfc-cpu/dsh-session-relay/releases/download/v0.1.1/dsh-session-relay-0.1.1.tgz
+https://github.com/ykfc-cpu/dsh-session-relay/releases/download/v0.1.2/dsh-session-relay-0.1.2.tgz
 ```
 
 在目标电脑的 DSH 对话中发送：
 
 ```text
 请检查自动会话接力的已安装版本，使用 plugin_manager 安装或升级并启用以下正式版，避免与本机链接版同时启用。
-https://github.com/ykfc-cpu/dsh-session-relay/releases/download/v0.1.1/dsh-session-relay-0.1.1.tgz
+https://github.com/ykfc-cpu/dsh-session-relay/releases/download/v0.1.2/dsh-session-relay-0.1.2.tgz
 安装后检查 application、warnings 以及插件是否 active；不要把仅下载成功当成启用成功。
 ```
 
@@ -25,7 +31,7 @@ https://github.com/ykfc-cpu/dsh-session-relay/releases/download/v0.1.1/dsh-sessi
 源码固定版本地址：
 
 ```text
-https://github.com/ykfc-cpu/dsh-session-relay.git#v0.1.1
+https://github.com/ykfc-cpu/dsh-session-relay.git#v0.1.2
 ```
 
 固定发布包优先于默认分支，便于复现和核对校验和。安装会影响目标电脑当前 DSH profile 中的会话。若已安装同名包，请先在插件管理中核实版本；升级使用管理器，保留需要的交接记录和设置。不要重复安装或直接改 profile 文件。
@@ -35,7 +41,7 @@ https://github.com/ykfc-cpu/dsh-session-relay.git#v0.1.1
 - 模型库和通信库由桌面宿主提供，兼容性基线为 DSH `0.3.0-rc.1`。旧版开发依赖仅用于独立单元测试。桌面集成测试使用 `ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --expose-internals test/gateway.integration.cjs`。
 - Node.js 需要 22.19.0 或更高版本。插件没有安装脚本或编译步骤。
 - 保留原有 6.1 名单，新增 `magpie-responses` 下使用 `xingchi/gpt-6.3-astra` 的主会话。后继会话继承原会话的模型和推理强度。
-- 桌面配置中的 `config` 会整体覆盖随包配置。使用自定义 `models` 名单时，请在原名单中追加 `xingchi/gpt-6.3-astra` 并保留原有选项。6.3 沿用宿主原生请求标识。
+- 桌面配置中的 `config` 会整体覆盖随包配置。首次编辑前使用配置中的 `models`，通过界面或工具增删后优先使用保存的名单。`xingchi/gpt-6.3-astra` 仅匹配 `magpie-responses`，沿用宿主原生请求标识。
 - 默认在第 85 次模型尝试后准备交接，第 90 次之后拦截下一次请求，硬上限配置为 100。成功、失败和取消的尝试均计数；人类消息与工具调用不计数。
 - 配置来自随包的 [cordis.patch.yml](./cordis.patch.yml)，必须满足 `prepareAt < rolloverAt < hardLimit`。通过目标 DSH 支持的插件配置方式修改；修改本机克隆的文件不会改变另一台电脑已安装的发布包。
 
@@ -61,7 +67,7 @@ http://127.0.0.1:8787/bili/http://127.0.0.1:3425/v1
 
 ## 持久数据与边界
 
-数据默认位于用户主目录的 `.dsh/session-relay/`。`settings.json` 保存开关；各来源会话的 JSON 和 Markdown 保存恢复信息。**JSON 可能含原始消息、附件信息和本机路径，请勿公开上传。** Markdown 和交接提示进行可见凭据脱敏及长度限制，但不能代替人工检查。
+数据默认位于用户主目录的 `.dsh/session-relay/`。`settings.json` 保存开关和编辑后的接力模型名单。各来源会话的 JSON 和 Markdown 保存恢复信息。**JSON 可能含原始消息、附件信息和本机路径，请勿公开上传。** Markdown 和交接提示进行可见凭据脱敏及长度限制，但不能代替人工检查。
 
 交接摘要总预算为 60,000 个 UTF-16 字符，长历史会摘录，并非完整无损记忆。精确规格应保存在工作文件中。自定义权限组合可能使接力安全停止；接力不扩大权限，也不替代外部操作确认。
 

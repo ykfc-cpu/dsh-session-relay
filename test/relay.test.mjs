@@ -116,6 +116,40 @@ async function fixture(t, options = {}) {
   };
 }
 
+test('删除最后一个模型停止接力，开关和名单分别持久化，重新添加后恢复', async t => {
+  const id = 'xingchi/gpt-6.1-sol';
+  const f = await fixture(t, {config: {models: [id]}});
+  await fence(f);
+  await f.relay.updateSettings('removeModel', id);
+  assert.deepEqual(f.relay.status().records, []);
+  assert.deepEqual(f.relay.status().availableModels, [id]);
+  await f.relay.control('disable');
+  const relay = await f.load();
+  assert.equal(relay.enabled, false);
+  await relay.control('enable');
+  assert.equal(relay.eligible(f.source), false);
+  assert.equal(relay.matches({provider: 'magpie-responses', model: 'random'}), false);
+  await Promise.all([...relay.operations]);
+  assert.equal(f.created.length, 0);
+  await relay.updateSettings('addModel', ` ${id} `);
+  assert.equal(relay.eligible(f.source), true);
+  assert.equal((await f.load()).eligible(f.source), true);
+});
+
+test('模型修改校验、并发保存和写入失败回滚', async t => {
+  const {relay, load} = await fixture(t);
+  await Promise.all([relay.updateSettings('addModel', 'local/A'), relay.control('disable'), relay.updateSettings('addModel', 'local/B')]);
+  const loaded = await load();
+  assert.deepEqual(loaded.modelList().models.slice(-2), ['local/A', 'local/B']);
+  assert.equal(loaded.enabled, false);
+  assert.equal(loaded.matches({provider: 'other', model: 'local/A'}), false);
+  for (const id of ['', null, 'a b', 'a\nb', 'z'.repeat(257), 'local/A']) await assert.rejects(relay.updateSettings('addModel', id));
+  await assert.rejects(relay.updateSettings('removeModel', 'no-such-model'));
+  relay.atomic = async () => {throw Error('write failed');};
+  await assert.rejects(relay.updateSettings('removeModel', 'local/A'), /write failed/);
+  assert.deepEqual(relay.modelList(), loaded.modelList());
+});
+
 test('counter includes successes and failed attempts without counting tools or human turns', () => {
   let state = {attempts: 0};
   assert.equal(foldAttempts(state, {type: 'turn/start'}), state);

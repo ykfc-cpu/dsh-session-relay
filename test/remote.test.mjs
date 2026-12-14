@@ -5,7 +5,7 @@ import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {SessionRelayRemote} from '../lib/remote.js';
-import {apply} from '../lib/index.js';
+import {apply, modelTool} from '../lib/index.js';
 
 const require = createRequire(import.meta.url);
 const {Context} = createRequire(require.resolve('@deepseek-ai/dsh-typert-protocol'))('@deepseek-ai/cordis');
@@ -33,6 +33,8 @@ test('real Cordis derived receivers preserve owner identity and control argument
   assert.deepEqual(f.calls, [['disable', undefined]]);
   assert.throws(() => f.outsider.status(signal), {code: 'session-relay/forbidden'});
   assert.throws(() => f.outsider.control({action: 'enable'}, signal), {code: 'session-relay/forbidden'});
+  assert.throws(() => f.outsider.control({action: 'addModel', model: 'foo'}, signal), {code: 'session-relay/forbidden'});
+  assert.throws(() => f.owner.control({action: 'removeModel', model: 42}, signal), {code: 'session-relay/invalid-command'});
   assert.throws(() => f.ctx.get('sessionRelayRemote').status(signal), {code: 'session-relay/forbidden'});
   assert.equal(f.calls.length, 1);
   await f.fiber.dispose();
@@ -64,6 +66,16 @@ test('actual apply installs a lifecycle-managed Remote without connection or web
   const owner = ctx.extend({invocation: {peer: {principal: {kind: 'owner'}}}}).get('sessionRelayRemote');
   assert.ok(owner, 'Gateway injection must provide the Remote service');
   assert.equal(owner.status(signal).enabled, true);
+  const tool = modelTool(ctx.get('sessionRelay'));
+  const model = 'test/new-model';
+  const original = await tool.execute({action: 'list'});
+  const added = await owner.control({action: 'addModel', model}, signal);
+  assert.deepEqual(added.models, [...original.models, model]);
+  await assert.rejects(owner.control({action: 'addModel', model}, signal), {code: 'session-relay/model-update'});
+  await assert.rejects(tool.execute({action: 'add', model}), /已在/);
+  assert.deepEqual(await tool.execute({action: 'remove', model}), original);
+  assert.deepEqual((await tool.execute({action: 'add', model})).models, added.models);
+  assert.deepEqual((await owner.control({action: 'removeModel', model}, signal)).models, original.models);
   assert.equal((await owner.control({action: 'disable'}, signal)).enabled, false);
   assert.equal((await owner.control({action: 'enable'}, signal)).enabled, true);
   await fiber.dispose();
