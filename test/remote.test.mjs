@@ -113,7 +113,7 @@ test('actual apply handles normalized upstream limits through the real Cordis er
   ctx.provide('workingDirectory', {get: () => 'C:/project'});
   ctx.provide('workspaceRegistry', {list: () => [], archivedSessionIds: []});
   t.after(async () => {await ctx.fiber.dispose(); await rm(directory, {recursive: true, force: true});});
-  const fiber = ctx.plugin({name: 'actual-relay-error-test', apply: scope => apply(scope, {stateDirectory: directory})});
+  const fiber = ctx.plugin({name: 'actual-relay-error-test', apply: scope => apply(scope, {stateDirectory: directory, models: ['xingchi/gpt-6.1-sol']})});
   await fiber.await();
   const relay = ctx.get('sessionRelay');
   let delegated = 0;

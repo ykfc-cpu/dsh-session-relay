@@ -191,6 +191,19 @@ test('模型弹窗读取全部模型并按提供方分组，勾选后整体提�
   await f.answer(1, {...state, models: ['xingchi/gpt-6.1-sol', 'xingchi/gpt-6.3-astra']});
 });
 
+test('模型目录未就绪时显示加载中，失败后显示错误而不是一直加载', async t => {
+  const f = fixture(t);
+  await f.answer(0, status('watching', {models: [], catalog: []}));
+  let manager = nodes(f.footer()).find(node => typeof node.type === 'function');
+  assert.match(text(manager.type(manager.props)), /正在读取宿主模型列表/);
+
+  await f.answer(f.poll(), status('watching', {models: [], catalog: [], catalogReady: true, catalogError: '模型库尚未就绪'}));
+  manager = nodes(f.footer()).find(node => typeof node.type === 'function');
+  const tree = manager.type(manager.props);
+  assert.doesNotMatch(text(tree), /正在读取宿主模型列表/);
+  assert.match(text(tree), /读取宿主模型列表失败：模型库尚未就绪/);
+});
+
 test('auto-navigation happens once for a newly sent relay while the source is the main view', async t => {
   const f = fixture(t);
   await f.answer(0, status('waiting'));

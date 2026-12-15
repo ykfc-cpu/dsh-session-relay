@@ -6,10 +6,6 @@
         prepareAt: 85
         rolloverAt: 90
         hardLimit: 100
-        providers:
-          - magpie-responses
-          - xingchiapi
-        models:
-          - xingchi/gpt-6.1-sol
-          - gpt-6.1-sol
-          - xingchi/gpt-6.3-astra
+        # No packaged model list: open 接力模型 and tick the models the host actually serves.
+        providers: []
+        models: []

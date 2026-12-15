@@ -1,5 +1,15 @@
 # Distribution verification
 
+## 0.1.5 — 2026-12-15
+
+在 Node.js 22.23.2 上通过 127 项回归测试，无失败、跳过或取消。新增覆盖：未注入 `llm` 时 Cordis 的 `ctx.llm` 读取会抛错，插件必须改用 `ctx.get('llm')` 并把失败写回状态；目录全部读取失败时 `catalogReady` 仍转为 true 并带出原因；默认名单为空且不预置任何模型；弹窗在未就绪时显示加载中、失败后显示错误而不是持续加载。
+
+已确认问题根因是 `lib/relay.js` 的 `llmRuntime()` 直接读取 `ctx.llm`：Cordis 的代理在 `inject` 未声明该服务时会抛 `cannot get property "llm" without inject`，而失败分支没有写回 `catalogState`，导致 `catalogReady` 永远为 false。修复同时把 `llm` 加入 `inject`。
+
+目录接口仍以宿主的 `llm.listProviders()` / `llm.listModels()` 为契约，测试使用替身；本版本未在桌面窗口中人工点击弹窗核对。单个提供方失败不再影响其他提供方。
+
+另在真实 Cordis `Context` 中按宿主方式注册 `llm` 服务并加载整个插件，确认 `ctx.get('llm')` 能取到服务、目录投影出两个提供方的模型、`catalogReady` 为 true，且默认名单为空。`test/gateway.integration.cjs` 仍然通过。
+
 ## 0.1.4 — 2026-12-15
 
 在 Node.js 22.23.2 上通过 123 项回归测试和语法检查。新增覆盖宿主模型目录投影、按提供方分组、`setModels` 整体保存与校验、跨提供方匹配、清空名单后停止接力、重载持久化，单个提供方目录读取失败时的降级，以及模型弹窗按目录渲染勾选框并整体提交。

@@ -4,7 +4,7 @@ import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {SessionRelay, foldAttempts, relayOptions} from '../lib/relay.js';
+import {SessionRelay, DEFAULTS, foldAttempts, relayOptions} from '../lib/relay.js';
 import {handleRequestError, isSessionTurnLimitFailure} from '../lib/index.js';
 
 const providerTurnLimit = Object.freeze({code: 'INVALID_REQUEST', status: 400,
@@ -111,7 +111,8 @@ async function fixture(t, options = {}) {
   };
   const projection = {stateOf: session => ({attempts: session.attempts})};
   async function load() {
-    const instance = new SessionRelay(ctx, {directory, projection, createMessage: message, config: options.config ?? {}});
+    const instance = new SessionRelay(ctx, {directory, projection, createMessage: message,
+      config: options.config ?? {models: ['xingchi/gpt-6.1-sol', 'xingchi/gpt-6.3-astra']}});
     relays.push(instance); await instance.init(); return instance;
   }
   t.after(async () => {for (const instance of relays) await instance.dispose(); await rm(directory, {recursive: true, force: true});});
@@ -156,6 +157,38 @@ test('状态暴露宿主全部模型目录，供勾选界面按提供方分组�
   assert.equal(status.catalogReady, true);
   assert.deepEqual(status.catalog, catalog.models);
   assert.deepEqual(status.catalogProviders, catalog.providers);
+});
+
+test('默认不打包任何模型，避免出现列表外的幽灵默认项', async t => {
+  assert.deepEqual(DEFAULTS.models, []);
+  assert.deepEqual(DEFAULTS.providers, []);
+  const f = await fixture(t, {config: {}});
+  const status = f.relay.status();
+  assert.deepEqual(status.models, []);
+  assert.deepEqual(status.catalog, []);
+  assert.equal(f.relay.eligible(f.source), false, '未勾选时不会自动接力');
+});
+
+test('Cordis 未注入 llm 时目录读取降级为已就绪的错误状态，而不是一直加载', async t => {
+  const f = await fixture(t);
+  const get = f.ctx.get;
+  f.ctx.get = key => key === 'llm' ? undefined : get(key);
+  Object.defineProperty(f.ctx, 'llm', {get() {throw new Error('cannot get property "llm" without inject');}});
+  const catalog = await f.relay.refreshCatalog();
+  assert.deepEqual(catalog.models, []);
+  const status = f.relay.status();
+  assert.equal(status.catalogReady, true);
+  assert.match(status.catalogError, /尚未就绪/);
+});
+
+test('目录全部读取失败也会退出加载态并可重试', async t => {
+  const f = await fixture(t);
+  f.services.llm = {listProviders: () => [{id: 'magpie-responses', name: 'Magpie'}],
+    listModels: async () => {throw Error('catalog offline');}};
+  const catalog = await f.relay.refreshCatalog();
+  assert.deepEqual(catalog.models, []);
+  assert.match(catalog.error, /catalog offline/);
+  assert.equal(f.relay.status().catalogReady, true);
 });
 
 test('勾选名单整体保存：跨提供方生效、清空即停止并持久化', async t => {
@@ -440,7 +473,7 @@ test('provider limits respect disabled mode, root model eligibility and aborted 
   await handleRequestError(f.relay, payload, next);
   delete f.source.session.header.origin;
   const current = f.source.model.current;
-  f.source.model.current = () => ({provider: 'other-provider', model: 'xingchi/gpt-6.1-sol'});
+  f.source.model.current = () => ({provider: 'other-provider', model: 'xingchi/unlisted-model'});
   await handleRequestError(f.relay, payload, next);
   f.source.model.current = () => ({provider: 'magpie-responses', model: 'other-model'});
   await handleRequestError(f.relay, payload, next);
@@ -761,7 +794,7 @@ test('retrying an activation commit in the same process never re-wakes its queue
 });
 
 test('disabled mode admits untouched sessions, freezes pending migrations and persists across reload', async t => {
-  const f = await fixture(t, {config: {enabled: false}});
+  const f = await fixture(t, {config: {enabled: false, models: ['xingchi/gpt-6.1-sol']}});
   let entered = 0;
   const next = async () => {entered++; return {kind: 'enter'};};
   const request = input('ordinary input while disabled');
