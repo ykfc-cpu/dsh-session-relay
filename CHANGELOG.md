@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4 — 2026-12-15
+
+- 「接力模型」改为读取 DSH 宿主的全部提供方与模型，按提供方分组勾选；支持搜索、全选和清空，不再需要手输模型 ID。
+- 勾选名单整体保存（`setModels`）。勾选即生效，不再受默认服务商范围限制；`xingchi/gpt-6.3-astra` 仍只匹配 `magpie-responses`。取消全部勾选后停止发起新接力。
+- 模型目录每 15 秒刷新一次，宿主提供方变化时自动失效；目录读取失败不影响已有名单、状态接口和接力流程。
+- 状态接口新增 `catalog`、`catalogProviders`、`catalogReady` 和 `catalogError`；`session_relay_models` 工具新增 `set`，`list` 同时返回宿主模型目录。
+
 ## 0.1.3 — 2026-12-14
 
 - Align development dependencies with DSH `0.3.0-rc.2`.

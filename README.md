@@ -4,25 +4,27 @@
 
 ## 管理接力模型
 
-在输入框下方点击「接力模型」，填写完整模型 ID 后按回车或点击「添加」，也可以直接选择已打开会话中的候选模型。点击「移除」即可从接力名单删除，误删时可立即撤销。变更自动保存，对共用该插件的会话生效。清空名单后不发起新接力，已经完成的交接仍可访问。原服务商限制继续生效，DSH 全局模型不变。
+在输入框下方点击「接力模型」，插件会读取 DSH 宿主的全部提供方和模型，按提供方分组列出并勾选。支持搜索模型或提供方，也可一键全选、清空。勾选变化立即保存，对共用该插件的会话生效。名单为空时不再发起新接力，已经完成的交接仍可访问。DSH 全局模型不变。
 
-也可以直接对 DSH 说「列出自动接力模型」或「把 `xingchi/gpt-6.3-astra` 加入自动接力名单」。插件提供 `session_relay_models` 工具，支持 `list`、`add` 和 `remove`。
+勾选名单整体生效，不再要求模型属于默认服务商范围；`xingchi/gpt-6.3-astra` 仍只匹配 `magpie-responses`，以沿用宿主原生请求标识。模型目录每 15 秒刷新，宿主增减提供方后会自动更新；目录读取失败不影响已有名单和接力状态。
 
-## 安装或升级至 0.1.3
+也可以直接对 DSH 说「列出可接力的模型」或「只让 GPT-6.3 Astra 参与接力」。插件提供 `session_relay_models` 工具，支持 `list`、`set`、`add` 和 `remove`；`list` 会同时返回宿主模型目录。
+
+## 安装或升级至 0.1.4
 
 正式包沿用 0.1.0 的包名 `dsh-session-relay`。如果正在使用本机链接版 `@local/dsh-session-relay`，切换前请先停用链接版。两版共用交接记录和开关，请勿同时启用。旧版安装包仍可在 [0.1.0 发布页](https://github.com/ykfc-cpu/dsh-session-relay/releases/tag/v0.1.0) 获取。
 
-可从 [0.1.3 发布页](https://github.com/ykfc-cpu/dsh-session-relay/releases/tag/v0.1.3) 获取安装包和 `SHA256SUMS` 校验清单。安装包地址如下。
+可从 [0.1.4 发布页](https://github.com/ykfc-cpu/dsh-session-relay/releases/tag/v0.1.4) 获取安装包和 `SHA256SUMS` 校验清单。安装包地址如下。
 
 ```text
-https://github.com/ykfc-cpu/dsh-session-relay/releases/download/v0.1.3/dsh-session-relay-0.1.3.tgz
+https://github.com/ykfc-cpu/dsh-session-relay/releases/download/v0.1.4/dsh-session-relay-0.1.4.tgz
 ```
 
 在目标电脑的 DSH 对话中发送：
 
 ```text
 请检查自动会话接力的已安装版本，使用 plugin_manager 安装或升级并启用以下正式版，避免与本机链接版同时启用。
-https://github.com/ykfc-cpu/dsh-session-relay/releases/download/v0.1.3/dsh-session-relay-0.1.3.tgz
+https://github.com/ykfc-cpu/dsh-session-relay/releases/download/v0.1.4/dsh-session-relay-0.1.4.tgz
 安装后检查 application、warnings 以及插件是否 active；不要把仅下载成功当成启用成功。
 ```
 
@@ -31,7 +33,7 @@ https://github.com/ykfc-cpu/dsh-session-relay/releases/download/v0.1.3/dsh-sessi
 源码固定版本地址：
 
 ```text
-https://github.com/ykfc-cpu/dsh-session-relay.git#v0.1.3
+https://github.com/ykfc-cpu/dsh-session-relay.git#v0.1.4
 ```
 
 固定发布包优先于默认分支，便于复现和核对校验和。安装会影响目标电脑当前 DSH profile 中的会话。若已安装同名包，请先在插件管理中核实版本；升级使用管理器，保留需要的交接记录和设置。不要重复安装或直接改 profile 文件。
@@ -41,7 +43,7 @@ https://github.com/ykfc-cpu/dsh-session-relay.git#v0.1.3
 - 模型库和通信库仍须由 DSH 宿主提供。optional peer 仅用于避免包管理器自动安装它们。开发测试使用 `0.3.0-rc.2`。链接运行请在独立目录执行 `pnpm install --prod --frozen-lockfile --ignore-scripts`，完整开发安装只用于测试。桌面集成测试使用 `ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --expose-internals test/gateway.integration.cjs`，可设置 `DSH_PLUGIN_PACKAGE_ROOT` 指向试装后的插件根目录。
 - Node.js 需要 22.19.0 或更高版本。插件没有安装脚本或编译步骤。
 - 保留原有 6.1 名单，新增 `magpie-responses` 下使用 `xingchi/gpt-6.3-astra` 的主会话。后继会话继承原会话的模型和推理强度。
-- 桌面配置中的 `config` 会整体覆盖随包配置。首次编辑前使用配置中的 `models`，通过界面或工具增删后优先使用保存的名单。`xingchi/gpt-6.3-astra` 仅匹配 `magpie-responses`，沿用宿主原生请求标识。
+- 桌面配置中的 `config` 会整体覆盖随包配置。首次编辑前使用配置中的 `models`，通过界面勾选或工具改写后优先使用保存的名单，且不再受 `providers` 范围限制。`xingchi/gpt-6.3-astra` 仅匹配 `magpie-responses`，沿用宿主原生请求标识。
 - 默认在第 85 次模型尝试后准备交接，第 90 次之后拦截下一次请求，硬上限配置为 100。成功、失败和取消的尝试均计数；人类消息与工具调用不计数。
 - 配置来自随包的 [cordis.patch.yml](./cordis.patch.yml)，必须满足 `prepareAt < rolloverAt < hardLimit`。通过目标 DSH 支持的插件配置方式修改；修改本机克隆的文件不会改变另一台电脑已安装的发布包。
 

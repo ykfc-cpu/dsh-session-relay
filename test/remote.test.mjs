@@ -18,6 +18,7 @@ async function fixture(t) {
     new SessionRelayRemote(scope, {
       status: () => ({enabled: true, records: []}),
       control: async (...args) => { calls.push(args); return {enabled: false, records: []}; },
+      updateSettings: async (...args) => { calls.push(['updateSettings', ...args]); return {enabled: false, records: []}; },
     });
   }});
   await fiber.await();
@@ -53,6 +54,17 @@ test('Remote validates missing and malformed commands and honors cancellation', 
   assert.equal(f.calls.length, 0);
 });
 
+test('Remote 校验并转发整体模型勾选名单', async t => {
+  const f = await fixture(t);
+  for (const command of [{action: 'setModels'}, {action: 'setModels', models: 'local/A'}, {action: 'setModels', models: [42]},
+    {action: 'setModels', models: ['local/A'], extra: true}]) {
+    assert.throws(() => f.owner.control(command, signal), {code: 'session-relay/invalid-command'});
+  }
+  assert.equal(f.calls.length, 0);
+  assert.deepEqual(await f.owner.control({action: 'setModels', models: ['local/A', 'local/B']}, signal), {enabled: true, records: []});
+  assert.deepEqual(f.calls, [['updateSettings', 'setModels', ['local/A', 'local/B']]]);
+});
+
 test('actual apply installs a lifecycle-managed Remote without connection or webServer', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'dsh-relay-remote-'));
   const ctx = new Context();
@@ -68,7 +80,9 @@ test('actual apply installs a lifecycle-managed Remote without connection or web
   assert.equal(owner.status(signal).enabled, true);
   const tool = modelTool(ctx.get('sessionRelay'));
   const model = 'test/new-model';
-  const original = await tool.execute({action: 'list'});
+  const listed = await tool.execute({action: 'list'});
+  assert.deepEqual(listed.catalog, []);
+  const original = {models: listed.models, providers: listed.providers, allModels: listed.allModels};
   const added = await owner.control({action: 'addModel', model}, signal);
   assert.deepEqual(added.models, [...original.models, model]);
   await assert.rejects(owner.control({action: 'addModel', model}, signal), {code: 'session-relay/model-update'});
@@ -76,6 +90,8 @@ test('actual apply installs a lifecycle-managed Remote without connection or web
   assert.deepEqual(await tool.execute({action: 'remove', model}), original);
   assert.deepEqual((await tool.execute({action: 'add', model})).models, added.models);
   assert.deepEqual((await owner.control({action: 'removeModel', model}, signal)).models, original.models);
+  assert.deepEqual((await tool.execute({action: 'set', models: [model]})).models, [model]);
+  assert.deepEqual((await tool.execute({action: 'set', models: original.models})).models, original.models);
   assert.equal((await owner.control({action: 'disable'}, signal)).enabled, false);
   assert.equal((await owner.control({action: 'enable'}, signal)).enabled, true);
   await fiber.dispose();

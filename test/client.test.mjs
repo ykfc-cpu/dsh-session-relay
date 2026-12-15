@@ -64,6 +64,9 @@ function fixture(t, options = {}) {
   }
   const react = {
     createElement(type, props, ...children) {return {type, props: {...props, children: children.flat()}};},
+    Fragment: Symbol('Fragment'),
+    useRef(initial) {return {current: initial};},
+    useState(initial) {return [initial, () => {}];},
     useSyncExternalStore(subscribe, getSnapshot) {subscriptions.push(subscribe(() => {})); return getSnapshot();},
   };
   const refreshes = [];
@@ -80,6 +83,7 @@ function fixture(t, options = {}) {
     }},
     uiWorkspace: {selection, openSession(id) {opened.push(id); select(id);}},
     layout: {panelInfo: panel},
+    locale: {getLocale: () => ({active: 'zh-CN'})},
     effect(start) {const stop = start(); if (typeof stop === 'function') effects.push(stop);},
     slots: {
       inject(name, start) {assert.equal(name, 'conversation.composer.dock'); return start();},
@@ -158,6 +162,33 @@ test('self-contained entry reads status through public RPC on a desktop origin w
   const summary = nodes(footer).find(node => node.props.role === 'status');
   assert.match(summary.props.title, /90 次模型回复.*85 次准备交接 · 90 次接力 · 交接文件已保存.*C:\/relay\/source.md/);
   assert.equal(summary.props['aria-label'], summary.props.title);
+});
+
+test('模型弹窗读取全部模型并按提供方分组，勾选后整体提交 setModels', async t => {
+  const f = fixture(t);
+  const state = status('watching', {
+    models: ['xingchi/gpt-6.1-sol'], catalogReady: true,
+    catalog: [
+      {provider: 'magpie-responses', providerName: 'Magpie', model: 'xingchi/gpt-6.1-sol', name: 'GPT-6.1 Sol'},
+      {provider: 'magpie-responses', providerName: 'Magpie', model: 'xingchi/gpt-6.3-astra', name: 'GPT-6.3 Astra'},
+      {provider: 'wbhub', providerName: 'wbhub', model: 'cn:kimi-k3-1', name: 'Kimi-K3'},
+    ],
+  });
+  await f.answer(0, state);
+  const manager = nodes(f.footer()).find(node => typeof node.type === 'function');
+  assert.ok(manager, 'composer must render the model manager component');
+  const tree = manager.type(manager.props);
+  const boxes = nodes(tree).filter(node => node.type === 'input' && node.props.type === 'checkbox');
+  assert.equal(boxes.length, 3, 'every host model gets a checkbox');
+  assert.deepEqual(boxes.map(box => box.props.checked), [true, false, false]);
+  assert.match(text(tree), /Magpie/);
+  assert.match(text(tree), /wbhub/);
+  assert.match(text(tree), /GPT-6.3 Astra/);
+  boxes[1].props.onChange();
+  assert.equal(f.calls[1].url, 'sessionRelayRemote/control');
+  assert.deepEqual(JSON.parse(JSON.stringify(f.calls[1].payload)), {args: {command: {
+    action: 'setModels', models: ['xingchi/gpt-6.1-sol', 'xingchi/gpt-6.3-astra']}}});
+  await f.answer(1, {...state, models: ['xingchi/gpt-6.1-sol', 'xingchi/gpt-6.3-astra']});
 });
 
 test('auto-navigation happens once for a newly sent relay while the source is the main view', async t => {

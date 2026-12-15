@@ -80,6 +80,12 @@ async function fixture(t, options = {}) {
         return jobResults.get(id) ?? {chunks: [{text: `result of ${id}`}], result: {exitCode: 0}, job};
       },
     },
+    llm: {
+      listProviders: () => options.providers ?? [{id: 'magpie-responses', name: 'Magpie'}, {id: 'other', name: 'Other'}],
+      listModels: async provider => provider === 'magpie-responses'
+        ? [{id: 'xingchi/gpt-6.1-sol', name: 'GPT-6.1 Sol'}, {id: 'xingchi/gpt-6.3-astra', name: 'GPT-6.3 Astra'}]
+        : [{id: 'local/A', name: 'Local A'}, {id: 'local/B', name: 'Local B'}],
+    },
   };
   const ctx = {get: key => services[key], logger: {warn: text => warnings.push(text)},
     agents: {list: () => [...agents.values()], get: id => agents.get(id), withoutInitiator: fn => fn()},
@@ -136,13 +142,67 @@ test('删除最后一个模型停止接力，开关和名单分别持久化，�
   assert.equal((await f.load()).eligible(f.source), true);
 });
 
+test('状态暴露宿主全部模型目录，供勾选界面按提供方分组展示', async t => {
+  const f = await fixture(t);
+  const catalog = await f.relay.refreshCatalog();
+  assert.deepEqual(catalog.providers, [{id: 'magpie-responses', name: 'Magpie'}, {id: 'other', name: 'Other'}]);
+  assert.deepEqual(catalog.models.map(item => [item.provider, item.model, item.name]), [
+    ['magpie-responses', 'xingchi/gpt-6.1-sol', 'GPT-6.1 Sol'],
+    ['magpie-responses', 'xingchi/gpt-6.3-astra', 'GPT-6.3 Astra'],
+    ['other', 'local/A', 'Local A'],
+    ['other', 'local/B', 'Local B'],
+  ]);
+  const status = f.relay.status();
+  assert.equal(status.catalogReady, true);
+  assert.deepEqual(status.catalog, catalog.models);
+  assert.deepEqual(status.catalogProviders, catalog.providers);
+});
+
+test('勾选名单整体保存：跨提供方生效、清空即停止并持久化', async t => {
+  const f = await fixture(t, {config: {models: ['xingchi/gpt-6.1-sol']}});
+  await f.relay.updateSettings('setModels', [' local/A ', 'xingchi/gpt-6.1-sol', 'local/A']);
+  assert.deepEqual(f.relay.modelList().models, ['local/A', 'xingchi/gpt-6.1-sol']);
+  assert.equal(f.relay.matches({provider: 'other', model: 'local/A'}), true);
+  assert.equal(f.relay.matches({provider: 'other', model: 'xingchi/gpt-6.1-sol'}), true);
+  assert.equal(f.relay.matches({provider: 'magpie-responses', model: 'xingchi/gpt-6.3-astra'}), false);
+  assert.equal(f.relay.matches({provider: 'xingchi', model: 'xingchi/gpt-6.3-astra'}), false, 'Astra 仍限 magpie-responses');
+  for (const invalid of [undefined, 'local/A', [42], ['a b'], Array.from({length: 501}, (_, index) => `m/${index}`)]) {
+    await assert.rejects(f.relay.updateSettings('setModels', invalid));
+  }
+  await f.relay.updateSettings('setModels', []);
+  assert.deepEqual(f.relay.modelList().models, []);
+  assert.equal(f.relay.eligible(f.source), false);
+  assert.deepEqual(f.relay.status().records, []);
+  const reloaded = await f.load();
+  assert.deepEqual(reloaded.modelList().models, []);
+  assert.equal(reloaded.eligible(f.source), false);
+  const settings = JSON.parse(await readFile(join(f.directory, 'settings.json'), 'utf8'));
+  assert.deepEqual(settings.models, []);
+});
+
+test('模型目录读取失败不影响接力状态，下次仍可重试', async t => {
+  const f = await fixture(t);
+  f.services.llm = {
+    listProviders: () => [{id: 'broken', name: 'Broken'}, {id: 'other', name: 'Other'}],
+    listModels: async provider => {
+      if (provider === 'broken') throw Error('provider offline');
+      return [{id: 'local/A', name: 'Local A'}];
+    },
+  };
+  const catalog = await f.relay.refreshCatalog();
+  assert.deepEqual(catalog.models.map(item => item.model), ['local/A']);
+  assert.ok(f.warnings.some(text => text.includes('provider offline')));
+  assert.equal(f.relay.status().catalogReady, true);
+});
+
 test('模型修改校验、并发保存和写入失败回滚', async t => {
   const {relay, load} = await fixture(t);
   await Promise.all([relay.updateSettings('addModel', 'local/A'), relay.control('disable'), relay.updateSettings('addModel', 'local/B')]);
   const loaded = await load();
   assert.deepEqual(loaded.modelList().models.slice(-2), ['local/A', 'local/B']);
   assert.equal(loaded.enabled, false);
-  assert.equal(loaded.matches({provider: 'other', model: 'local/A'}), false);
+  // A saved selection is the whole intent, so it is no longer narrowed by the packaged provider scope.
+  assert.equal(loaded.matches({provider: 'other', model: 'local/A'}), true);
   for (const id of ['', null, 'a b', 'a\nb', 'z'.repeat(257), 'local/A']) await assert.rejects(relay.updateSettings('addModel', id));
   await assert.rejects(relay.updateSettings('removeModel', 'no-such-model'));
   relay.atomic = async () => {throw Error('write failed');};
